@@ -1,0 +1,771 @@
+-- ╔══════════════════════════════════════════╗
+-- ║         MODERN ROBLOX GUI v1.0           ║
+-- ║      Dibuat dengan gaya minimalis        ║
+-- ╚══════════════════════════════════════════╝
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- ═══════════════════════════════════
+--           KONFIGURASI TEMA
+-- ═══════════════════════════════════
+local Theme = {
+    Background    = Color3.fromRGB(10, 10, 15),
+    Surface       = Color3.fromRGB(18, 18, 26),
+    SurfaceLight  = Color3.fromRGB(26, 26, 38),
+    Border        = Color3.fromRGB(45, 45, 65),
+    Accent        = Color3.fromRGB(99, 102, 241),    -- Indigo
+    AccentHover   = Color3.fromRGB(129, 140, 248),
+    AccentGlow    = Color3.fromRGB(79, 70, 229),
+    Success       = Color3.fromRGB(52, 211, 153),
+    Warning       = Color3.fromRGB(251, 191, 36),
+    Danger        = Color3.fromRGB(248, 113, 113),
+    TextPrimary   = Color3.fromRGB(248, 248, 255),
+    TextSecondary = Color3.fromRGB(148, 148, 180),
+    TextMuted     = Color3.fromRGB(80, 80, 110),
+}
+
+-- ═══════════════════════════════════
+--           UTILITY FUNCTIONS
+-- ═══════════════════════════════════
+local function Tween(obj, props, duration, style, direction)
+    local info = TweenInfo.new(
+        duration or 0.25,
+        style or Enum.EasingStyle.Quart,
+        direction or Enum.EasingDirection.Out
+    )
+    TweenService:Create(obj, info, props):Play()
+end
+
+local function MakeDraggable(frame, handle)
+    handle = handle or frame
+    local dragging, dragInput, dragStart, startPos
+
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    handle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement then
+            dragInput = input
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+local function CreateStroke(parent, color, thickness)
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = color or Theme.Border
+    stroke.Thickness = thickness or 1
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = parent
+    return stroke
+end
+
+local function CreateCorner(parent, radius)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, radius or 8)
+    corner.Parent = parent
+    return corner
+end
+
+local function CreateGradient(parent, colors, rotation)
+    local gradient = Instance.new("UIGradient")
+    local keypoints = {}
+    for i, data in ipairs(colors) do
+        table.insert(keypoints, ColorSequenceKeypoint.new(data[1], data[2]))
+    end
+    gradient.Color = ColorSequence.new(keypoints)
+    gradient.Rotation = rotation or 90
+    gradient.Parent = parent
+    return gradient
+end
+
+-- ═══════════════════════════════════
+--         KOMPONEN: BUTTON
+-- ═══════════════════════════════════
+local function CreateButton(parent, text, x, y, w, h, variant)
+    variant = variant or "primary"
+
+    local colors = {
+        primary = {Theme.Accent, Theme.AccentGlow},
+        success = {Theme.Success, Color3.fromRGB(16, 185, 129)},
+        danger  = {Theme.Danger,  Color3.fromRGB(239, 68, 68)},
+        ghost   = {Theme.SurfaceLight, Theme.Surface},
+    }
+    local c = colors[variant] or colors.primary
+
+    local btn = Instance.new("TextButton")
+    btn.Name = "Button_" .. text
+    btn.Size = UDim2.new(0, w or 140, 0, h or 36)
+    btn.Position = UDim2.new(0, x or 0, 0, y or 0)
+    btn.BackgroundColor3 = c[1]
+    btn.Text = ""
+    btn.AutoButtonColor = false
+    btn.Parent = parent
+
+    CreateCorner(btn, 8)
+
+    -- Gradient latar
+    if variant ~= "ghost" then
+        CreateGradient(btn, {{0, c[1]}, {1, c[2]}}, 135)
+    end
+
+    -- Label teks
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Theme.TextPrimary
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 13
+    label.Parent = btn
+
+    -- Efek hover
+    btn.MouseEnter:Connect(function()
+        Tween(btn, {BackgroundColor3 = c[2]}, 0.15)
+    end)
+    btn.MouseLeave:Connect(function()
+        Tween(btn, {BackgroundColor3 = c[1]}, 0.2)
+    end)
+    btn.MouseButton1Down:Connect(function()
+        Tween(btn, {Size = UDim2.new(0, (w or 140) - 4, 0, (h or 36) - 2)}, 0.08)
+    end)
+    btn.MouseButton1Up:Connect(function()
+        Tween(btn, {Size = UDim2.new(0, w or 140, 0, h or 36)}, 0.15)
+    end)
+
+    return btn
+end
+
+-- ═══════════════════════════════════
+--         KOMPONEN: TOGGLE
+-- ═══════════════════════════════════
+local function CreateToggle(parent, label, x, y, default, callback)
+    local state = default or false
+
+    local container = Instance.new("Frame")
+    container.Size = UDim2.new(1, -24, 0, 40)
+    container.Position = UDim2.new(0, 12, 0, y or 0)
+    container.BackgroundTransparency = 1
+    container.Parent = parent
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -60, 1, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = label
+    lbl.TextColor3 = Theme.TextPrimary
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 13
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = container
+
+    local track = Instance.new("Frame")
+    track.Size = UDim2.new(0, 44, 0, 24)
+    track.Position = UDim2.new(1, -44, 0.5, -12)
+    track.BackgroundColor3 = state and Theme.Accent or Theme.Border
+    track.Parent = container
+    CreateCorner(track, 12)
+
+    local thumb = Instance.new("Frame")
+    thumb.Size = UDim2.new(0, 18, 0, 18)
+    thumb.Position = state and UDim2.new(0, 23, 0.5, -9) or UDim2.new(0, 3, 0.5, -9)
+    thumb.BackgroundColor3 = Theme.TextPrimary
+    thumb.Parent = track
+    CreateCorner(thumb, 9)
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.Parent = container
+
+    btn.MouseButton1Click:Connect(function()
+        state = not state
+        Tween(track, {BackgroundColor3 = state and Theme.Accent or Theme.Border}, 0.2)
+        Tween(thumb, {Position = state and UDim2.new(0, 23, 0.5, -9) or UDim2.new(0, 3, 0.5, -9)}, 0.2)
+        if callback then callback(state) end
+    end)
+
+    return container, function() return state end
+end
+
+-- ═══════════════════════════════════
+--         KOMPONEN: SLIDER
+-- ═══════════════════════════════════
+local function CreateSlider(parent, label, x, y, min, max, default, callback)
+    min, max = min or 0, max or 100
+    local value = default or min
+    local dragging = false
+
+    local container = Instance.new("Frame")
+    container.Size = UDim2.new(1, -24, 0, 56)
+    container.Position = UDim2.new(0, 12, 0, y or 0)
+    container.BackgroundTransparency = 1
+    container.Parent = parent
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(0.7, 0, 0, 20)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = label
+    lbl.TextColor3 = Theme.TextPrimary
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 13
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = container
+
+    local valLabel = Instance.new("TextLabel")
+    valLabel.Size = UDim2.new(0.3, 0, 0, 20)
+    valLabel.Position = UDim2.new(0.7, 0, 0, 0)
+    valLabel.BackgroundTransparency = 1
+    valLabel.Text = tostring(value)
+    valLabel.TextColor3 = Theme.Accent
+    valLabel.Font = Enum.Font.GothamBold
+    valLabel.TextSize = 13
+    valLabel.TextXAlignment = Enum.TextXAlignment.Right
+    valLabel.Parent = container
+
+    local track = Instance.new("Frame")
+    track.Size = UDim2.new(1, 0, 0, 6)
+    track.Position = UDim2.new(0, 0, 0, 36)
+    track.BackgroundColor3 = Theme.Border
+    track.Parent = container
+    CreateCorner(track, 3)
+
+    local fill = Instance.new("Frame")
+    local pct = (value - min) / (max - min)
+    fill.Size = UDim2.new(pct, 0, 1, 0)
+    fill.BackgroundColor3 = Theme.Accent
+    fill.Parent = track
+    CreateCorner(fill, 3)
+
+    local thumb = Instance.new("Frame")
+    thumb.Size = UDim2.new(0, 16, 0, 16)
+    thumb.Position = UDim2.new(pct, -8, 0.5, -8)
+    thumb.BackgroundColor3 = Theme.TextPrimary
+    thumb.ZIndex = 5
+    thumb.Parent = track
+    CreateCorner(thumb, 8)
+
+    local hitbox = Instance.new("TextButton")
+    hitbox.Size = UDim2.new(1, 0, 0, 30)
+    hitbox.Position = UDim2.new(0, 0, 0, 26)
+    hitbox.BackgroundTransparency = 1
+    hitbox.Text = ""
+    hitbox.ZIndex = 10
+    hitbox.Parent = container
+
+    local function updateSlider(inputX)
+        local absPos = track.AbsolutePosition.X
+        local absSize = track.AbsoluteSize.X
+        local rel = math.clamp((inputX - absPos) / absSize, 0, 1)
+        value = math.floor(min + rel * (max - min))
+        valLabel.Text = tostring(value)
+        Tween(fill, {Size = UDim2.new(rel, 0, 1, 0)}, 0.05)
+        Tween(thumb, {Position = UDim2.new(rel, -8, 0.5, -8)}, 0.05)
+        if callback then callback(value) end
+    end
+
+    hitbox.MouseButton1Down:Connect(function()
+        dragging = true
+        updateSlider(UserInputService:GetMouseLocation().X)
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            updateSlider(input.Position.X)
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+
+    return container
+end
+
+-- ═══════════════════════════════════
+--         KOMPONEN: BADGE / TAG
+-- ═══════════════════════════════════
+local function CreateBadge(parent, text, color, x, y)
+    local badge = Instance.new("Frame")
+    badge.Size = UDim2.new(0, #text * 7 + 16, 0, 22)
+    badge.Position = UDim2.new(0, x or 0, 0, y or 0)
+    badge.BackgroundColor3 = color or Theme.Accent
+    badge.BackgroundTransparency = 0.75
+    badge.Parent = parent
+    CreateCorner(badge, 11)
+    CreateStroke(badge, color or Theme.Accent, 1)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 1, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = text
+    lbl.TextColor3 = color or Theme.Accent
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 11
+    lbl.Parent = badge
+
+    return badge
+end
+
+-- ═══════════════════════════════════
+--           MAIN GUI WINDOW
+-- ═══════════════════════════════════
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ModernGUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = PlayerGui
+
+-- BLUR OVERLAY
+local blur = Instance.new("BlurEffect")
+blur.Size = 0
+blur.Parent = game:GetService("Lighting")
+
+-- MAIN WINDOW
+local Window = Instance.new("Frame")
+Window.Name = "Window"
+Window.Size = UDim2.new(0, 500, 0, 460)
+Window.Position = UDim2.new(0.5, -250, 0.5, -230)
+Window.BackgroundColor3 = Theme.Background
+Window.ClipsDescendants = true
+Window.Parent = ScreenGui
+CreateCorner(Window, 14)
+CreateStroke(Window, Theme.Border, 1)
+
+-- Shadow
+local shadow = Instance.new("ImageLabel")
+shadow.Size = UDim2.new(1, 40, 1, 40)
+shadow.Position = UDim2.new(0, -20, 0, -10)
+shadow.BackgroundTransparency = 1
+shadow.Image = "rbxassetid://5028857084"
+shadow.ImageColor3 = Color3.fromRGB(0,0,0)
+shadow.ImageTransparency = 0.6
+shadow.ScaleType = Enum.ScaleType.Slice
+shadow.SliceCenter = Rect.new(24, 24, 276, 276)
+shadow.ZIndex = 0
+shadow.Parent = Window
+
+-- ═══════════════════════════════════
+--           TITLE BAR
+-- ═══════════════════════════════════
+local TitleBar = Instance.new("Frame")
+TitleBar.Name = "TitleBar"
+TitleBar.Size = UDim2.new(1, 0, 0, 52)
+TitleBar.BackgroundColor3 = Theme.Surface
+TitleBar.Parent = Window
+
+-- Accent line di bagian bawah title
+local accentLine = Instance.new("Frame")
+accentLine.Size = UDim2.new(1, 0, 0, 1)
+accentLine.Position = UDim2.new(0, 0, 1, -1)
+accentLine.BackgroundColor3 = Theme.Accent
+accentLine.BackgroundTransparency = 0.5
+accentLine.Parent = TitleBar
+
+-- Logo / Icon area
+local iconBg = Instance.new("Frame")
+iconBg.Size = UDim2.new(0, 32, 0, 32)
+iconBg.Position = UDim2.new(0, 14, 0.5, -16)
+iconBg.BackgroundColor3 = Theme.Accent
+iconBg.Parent = TitleBar
+CreateCorner(iconBg, 8)
+CreateGradient(iconBg, {{0, Theme.Accent}, {1, Theme.AccentGlow}}, 135)
+
+local iconLabel = Instance.new("TextLabel")
+iconLabel.Size = UDim2.new(1, 0, 1, 0)
+iconLabel.BackgroundTransparency = 1
+iconLabel.Text = "✦"
+iconLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+iconLabel.Font = Enum.Font.GothamBold
+iconLabel.TextSize = 16
+iconLabel.Parent = iconBg
+
+-- Judul
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(0, 200, 0, 22)
+Title.Position = UDim2.new(0, 54, 0.5, -18)
+Title.BackgroundTransparency = 1
+Title.Text = "Modern Hub"
+Title.TextColor3 = Theme.TextPrimary
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TitleBar
+
+local Subtitle = Instance.new("TextLabel")
+Subtitle.Size = UDim2.new(0, 200, 0, 16)
+Subtitle.Position = UDim2.new(0, 54, 0.5, 4)
+Subtitle.BackgroundTransparency = 1
+Subtitle.Text = "v1.0 • Roblox UI Framework"
+Subtitle.TextColor3 = Theme.TextSecondary
+Subtitle.Font = Enum.Font.Gotham
+Subtitle.TextSize = 11
+Subtitle.TextXAlignment = Enum.TextXAlignment.Left
+Subtitle.Parent = TitleBar
+
+-- Window Control Buttons
+local function MakeControlBtn(color, xOffset, symbol, action)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 14, 0, 14)
+    btn.Position = UDim2.new(1, xOffset, 0.5, -7)
+    btn.BackgroundColor3 = color
+    btn.Text = ""
+    btn.Parent = TitleBar
+    CreateCorner(btn, 7)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 1, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = symbol
+    lbl.TextColor3 = Color3.fromRGB(0, 0, 0)
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 9
+    lbl.TextTransparency = 1
+    lbl.Parent = btn
+
+    btn.MouseEnter:Connect(function()
+        Tween(lbl, {TextTransparency = 0}, 0.1)
+        Tween(btn, {BackgroundTransparency = 0.2}, 0.1)
+    end)
+    btn.MouseLeave:Connect(function()
+        Tween(lbl, {TextTransparency = 1}, 0.15)
+        Tween(btn, {BackgroundTransparency = 0}, 0.15)
+    end)
+    btn.MouseButton1Click:Connect(action)
+    return btn
+end
+
+local minimized = false
+MakeControlBtn(Theme.Danger,  -44, "×", function()
+    Tween(Window, {Size = UDim2.new(0, 500, 0, 0), Position = UDim2.new(0.5, -250, 0.5, 0)}, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+    task.wait(0.35)
+    ScreenGui:Destroy()
+    blur:Destroy()
+end)
+MakeControlBtn(Theme.Warning, -64, "−", function()
+    minimized = not minimized
+    if minimized then
+        Tween(Window, {Size = UDim2.new(0, 500, 0, 52)}, 0.3, Enum.EasingStyle.Quart)
+    else
+        Tween(Window, {Size = UDim2.new(0, 500, 0, 460)}, 0.35, Enum.EasingStyle.Back)
+    end
+end)
+MakeControlBtn(Theme.Success, -84, "+", function()
+    -- Maximize / restore (toggle ukuran)
+end)
+
+MakeDraggable(Window, TitleBar)
+
+-- ═══════════════════════════════════
+--           TAB NAVIGATION
+-- ═══════════════════════════════════
+local TabBar = Instance.new("Frame")
+TabBar.Size = UDim2.new(1, 0, 0, 42)
+TabBar.Position = UDim2.new(0, 0, 0, 52)
+TabBar.BackgroundColor3 = Theme.Surface
+TabBar.Parent = Window
+
+local tabNames = {"🏠  Home", "⚙️  Settings", "ℹ️  Info"}
+local tabs = {}
+local activeTab = 1
+
+local tabIndicator = Instance.new("Frame")
+tabIndicator.Size = UDim2.new(0, 500 / #tabNames - 2, 0, 3)
+tabIndicator.Position = UDim2.new(0, 1, 1, -3)
+tabIndicator.BackgroundColor3 = Theme.Accent
+tabIndicator.Parent = TabBar
+CreateCorner(tabIndicator, 2)
+CreateGradient(tabIndicator, {{0, Theme.AccentHover}, {1, Theme.Accent}}, 0)
+
+for i, name in ipairs(tabNames) do
+    local tab = Instance.new("TextButton")
+    tab.Size = UDim2.new(1 / #tabNames, 0, 1, 0)
+    tab.Position = UDim2.new((i - 1) / #tabNames, 0, 0, 0)
+    tab.BackgroundTransparency = 1
+    tab.Text = name
+    tab.TextColor3 = i == 1 and Theme.TextPrimary or Theme.TextMuted
+    tab.Font = Enum.Font.GothamSemibold
+    tab.TextSize = 12
+    tab.Parent = TabBar
+    tabs[i] = tab
+end
+
+-- ═══════════════════════════════════
+--           CONTENT AREA
+-- ═══════════════════════════════════
+local ContentArea = Instance.new("Frame")
+ContentArea.Size = UDim2.new(1, 0, 1, -94)
+ContentArea.Position = UDim2.new(0, 0, 0, 94)
+ContentArea.BackgroundTransparency = 1
+ContentArea.ClipsDescendants = true
+ContentArea.Parent = Window
+
+-- ── TAB 1: HOME ──────────────────────
+local HomeTab = Instance.new("ScrollingFrame")
+HomeTab.Name = "HomeTab"
+HomeTab.Size = UDim2.new(1, 0, 1, 0)
+HomeTab.BackgroundTransparency = 1
+HomeTab.ScrollBarThickness = 3
+HomeTab.ScrollBarImageColor3 = Theme.Accent
+HomeTab.CanvasSize = UDim2.new(0, 0, 0, 420)
+HomeTab.Parent = ContentArea
+
+-- Welcome card
+local welcomeCard = Instance.new("Frame")
+welcomeCard.Size = UDim2.new(1, -24, 0, 80)
+welcomeCard.Position = UDim2.new(0, 12, 0, 12)
+welcomeCard.BackgroundColor3 = Theme.Surface
+welcomeCard.Parent = HomeTab
+CreateCorner(welcomeCard, 12)
+CreateStroke(welcomeCard, Theme.Border)
+CreateGradient(welcomeCard, {{0, Theme.SurfaceLight}, {1, Theme.Surface}}, 135)
+
+local welcomeText = Instance.new("TextLabel")
+welcomeText.Size = UDim2.new(1, -20, 0, 28)
+welcomeText.Position = UDim2.new(0, 14, 0, 14)
+welcomeText.BackgroundTransparency = 1
+welcomeText.Text = "👋 Selamat Datang, " .. LocalPlayer.DisplayName .. "!"
+welcomeText.TextColor3 = Theme.TextPrimary
+welcomeText.Font = Enum.Font.GothamBold
+welcomeText.TextSize = 15
+welcomeText.TextXAlignment = Enum.TextXAlignment.Left
+welcomeText.Parent = welcomeCard
+
+local welcomeSub = Instance.new("TextLabel")
+welcomeSub.Size = UDim2.new(1, -20, 0, 18)
+welcomeSub.Position = UDim2.new(0, 14, 0, 42)
+welcomeSub.BackgroundTransparency = 1
+welcomeSub.Text = "Modern GUI Framework aktif dan berjalan dengan baik."
+welcomeSub.TextColor3 = Theme.TextSecondary
+welcomeSub.Font = Enum.Font.Gotham
+welcomeSub.TextSize = 12
+welcomeSub.TextXAlignment = Enum.TextXAlignment.Left
+welcomeSub.Parent = welcomeCard
+
+CreateBadge(welcomeCard, "AKTIF", Theme.Success, welcomeCard.AbsoluteSize.X - 80, 12)
+
+-- Stats row
+local statNames = {"FPS", "Ping", "Players"}
+local statValues = {
+    tostring(math.floor(1/RunService.Heartbeat:Wait() * 10 + 0.5)) .. " fps",
+    tostring(LocalPlayer:GetNetworkPing and math.floor(LocalPlayer:GetNetworkPing() * 1000) or "—") .. " ms",
+    tostring(#Players:GetPlayers()),
+}
+
+for i = 1, 3 do
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(0, 144, 0, 62)
+    card.Position = UDim2.new(0, 12 + (i - 1) * 152, 0, 104)
+    card.BackgroundColor3 = Theme.SurfaceLight
+    card.Parent = HomeTab
+    CreateCorner(card, 10)
+    CreateStroke(card, Theme.Border)
+
+    local val = Instance.new("TextLabel")
+    val.Size = UDim2.new(1, 0, 0, 28)
+    val.Position = UDim2.new(0, 0, 0, 10)
+    val.BackgroundTransparency = 1
+    val.Text = statValues[i]
+    val.TextColor3 = Theme.Accent
+    val.Font = Enum.Font.GothamBold
+    val.TextSize = 18
+    val.Parent = card
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 16)
+    lbl.Position = UDim2.new(0, 0, 0, 38)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = statNames[i]
+    lbl.TextColor3 = Theme.TextMuted
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 11
+    lbl.Parent = card
+end
+
+-- Divider label
+local divider = Instance.new("TextLabel")
+divider.Size = UDim2.new(1, -24, 0, 20)
+divider.Position = UDim2.new(0, 12, 0, 178)
+divider.BackgroundTransparency = 1
+divider.Text = "AKSI CEPAT"
+divider.TextColor3 = Theme.TextMuted
+divider.Font = Enum.Font.GothamBold
+divider.TextSize = 10
+divider.TextXAlignment = Enum.TextXAlignment.Left
+divider.Parent = HomeTab
+
+-- Buttons grid
+local btnDefs = {
+    {"Lompat Tinggi", "primary",  0,   0},
+    {"God Mode",      "success",  148, 0},
+    {"Speed Up",      "warning",  0,   46},
+    {"Reset Karakter","danger",   148, 46},
+}
+for _, def in ipairs(btnDefs) do
+    local b = CreateButton(HomeTab, def[1], 12 + def[3], 206 + def[4], 136, 38, def[2])
+end
+
+-- ── TAB 2: SETTINGS ──────────────────
+local SettingsTab = Instance.new("ScrollingFrame")
+SettingsTab.Name = "SettingsTab"
+SettingsTab.Size = UDim2.new(1, 0, 1, 0)
+SettingsTab.BackgroundTransparency = 1
+SettingsTab.ScrollBarThickness = 3
+SettingsTab.ScrollBarImageColor3 = Theme.Accent
+SettingsTab.CanvasSize = UDim2.new(0, 0, 0, 380)
+SettingsTab.Visible = false
+SettingsTab.Parent = ContentArea
+
+local settCard = Instance.new("Frame")
+settCard.Size = UDim2.new(1, -24, 0, 320)
+settCard.Position = UDim2.new(0, 12, 0, 12)
+settCard.BackgroundColor3 = Theme.Surface
+settCard.Parent = SettingsTab
+CreateCorner(settCard, 12)
+CreateStroke(settCard, Theme.Border)
+
+local sHeader = Instance.new("TextLabel")
+sHeader.Size = UDim2.new(1, -20, 0, 18)
+sHeader.Position = UDim2.new(0, 12, 0, 14)
+sHeader.BackgroundTransparency = 1
+sHeader.Text = "Pengaturan Umum"
+sHeader.TextColor3 = Theme.TextSecondary
+sHeader.Font = Enum.Font.GothamBold
+sHeader.TextSize = 11
+sHeader.TextXAlignment = Enum.TextXAlignment.Left
+sHeader.Parent = settCard
+
+-- Toggles
+CreateToggle(settCard, "Aktifkan Anti-AFK", 0, 42,  true)
+CreateToggle(settCard, "Tampilkan ESP",      0, 84,  false)
+CreateToggle(settCard, "Notifikasi Chat",    0, 126, true)
+CreateToggle(settCard, "Mode Gelap",         0, 168, true)
+
+-- Sliders
+CreateSlider(settCard, "Kecepatan Berjalan", 0, 218, 0, 200, 16, function(v)
+    -- LocalPlayer.Character.Humanoid.WalkSpeed = v
+end)
+CreateSlider(settCard, "Jump Power", 0, 276, 0, 300, 50, function(v)
+    -- LocalPlayer.Character.Humanoid.JumpPower = v
+end)
+
+-- ── TAB 3: INFO ──────────────────────
+local InfoTab = Instance.new("Frame")
+InfoTab.Name = "InfoTab"
+InfoTab.Size = UDim2.new(1, 0, 1, 0)
+InfoTab.BackgroundTransparency = 1
+InfoTab.Visible = false
+InfoTab.Parent = ContentArea
+
+local infoCard = Instance.new("Frame")
+infoCard.Size = UDim2.new(1, -24, 0, 200)
+infoCard.Position = UDim2.new(0, 12, 0, 12)
+infoCard.BackgroundColor3 = Theme.Surface
+infoCard.Parent = InfoTab
+CreateCorner(infoCard, 12)
+CreateStroke(infoCard, Theme.Border)
+
+local infoLines = {
+    {"Framework",  "Modern GUI v1.0"},
+    {"Dibuat oleh","Claude / Anthropic"},
+    {"Kompatibel", "Semua Roblox Game"},
+    {"Lisensi",    "Open Source / Free"},
+    {"Username",   LocalPlayer.Name},
+    {"User ID",    tostring(LocalPlayer.UserId)},
+}
+
+for i, line in ipairs(infoLines) do
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, -24, 0, 28)
+    row.Position = UDim2.new(0, 12, 0, 10 + (i - 1) * 30)
+    row.BackgroundTransparency = 1
+    row.Parent = infoCard
+
+    local key = Instance.new("TextLabel")
+    key.Size = UDim2.new(0.45, 0, 1, 0)
+    key.BackgroundTransparency = 1
+    key.Text = line[1]
+    key.TextColor3 = Theme.TextMuted
+    key.Font = Enum.Font.Gotham
+    key.TextSize = 12
+    key.TextXAlignment = Enum.TextXAlignment.Left
+    key.Parent = row
+
+    local val = Instance.new("TextLabel")
+    val.Size = UDim2.new(0.55, 0, 1, 0)
+    val.Position = UDim2.new(0.45, 0, 0, 0)
+    val.BackgroundTransparency = 1
+    val.Text = line[2]
+    val.TextColor3 = Theme.TextPrimary
+    val.Font = Enum.Font.GothamSemibold
+    val.TextSize = 12
+    val.TextXAlignment = Enum.TextXAlignment.Right
+    val.Parent = row
+end
+
+-- ═══════════════════════════════════
+--           TAB SWITCHING LOGIC
+-- ═══════════════════════════════════
+local tabPages = {HomeTab, SettingsTab, InfoTab}
+
+for i, tab in ipairs(tabs) do
+    tab.MouseButton1Click:Connect(function()
+        for j, page in ipairs(tabPages) do
+            page.Visible = j == i
+            Tween(tabs[j], {TextColor3 = j == i and Theme.TextPrimary or Theme.TextMuted}, 0.2)
+        end
+        local tabW = 500 / #tabNames
+        Tween(tabIndicator, {Position = UDim2.new(0, (i - 1) * tabW + 1, 1, -3)}, 0.25, Enum.EasingStyle.Quart)
+        activeTab = i
+    end)
+end
+
+-- ═══════════════════════════════════
+--           OPEN ANIMATION
+-- ═══════════════════════════════════
+Window.Size = UDim2.new(0, 500, 0, 0)
+Window.Position = UDim2.new(0.5, -250, 0.5, 0)
+Window.BackgroundTransparency = 1
+
+Tween(Window, {
+    Size = UDim2.new(0, 500, 0, 460),
+    Position = UDim2.new(0.5, -250, 0.5, -230),
+    BackgroundTransparency = 0,
+}, 0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+-- Glow blur effect
+Tween(blur, {Size = 8}, 0.4)
+task.delay(0.5, function()
+    Tween(blur, {Size = 0}, 0.6)
+end)
+
+print("✅ ModernGUI berhasil dimuat!")
